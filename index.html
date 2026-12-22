@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الورد</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{width:min(100vw,56.25vh);height:min(100vh,177.78vw);touch-action:none;user-select:none;-webkit-user-select:none}
+  button{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;
+         padding:16px 44px;border:0;border-radius:14px;background:#7a32c8;color:#fff}
+</style>
+</head>
+<body>
+<canvas id="c" width="1152" height="2048"></canvas>
+<button id="go">ابدأ ✨</button>
+<script id="app">
+const W = 192, H = 220, TAU = Math.PI * 2, GOLDEN = Math.PI * (3 - Math.sqrt(5));
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const P = [], C = [];
+const add = (p, c) => { P.push(p[0], p[1], p[2]); C.push(c[0], c[1], c[2]); };
+
+function frame(axis) {                      // local axes: flower faces `axis`
+  const n = v => { const l = Math.hypot(...v); return v.map(a => a / l); };
+  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const y = n(axis), x = n(cross(y, [0, .3, 1])), z = cross(x, y);
+  return (c, lx, ly, lz) => [0, 1, 2].map(i => c[i] + lx * x[i] + ly * y[i] + lz * z[i]);
+}
+
+function rose(c, axis, dark, light) {
+  const F = frame(axis), size = .34;
+  for (let k = 0; k < 17; k++) {
+    const q = k / 16, lean = (5 + 70 * q ** 1.2) * Math.PI / 180, reach = size * (.6 + .55 * q);
+    for (let i = 0; i < 24; i++) for (let j = 0; j < 36; j++) {
+      const s = .1 + .9 * i / 23, u = j / 17.5 - 1, edge = 1 - .25 * Math.abs(u) ** 2.5;
+      const r = .02 + .05 * q + reach * s * edge * Math.sin(lean) + .05 * q * smooth(.7, 1, s);
+      const h = reach * s * edge * Math.cos(lean) * (1.1 - .2 * q);
+      const a = GOLDEN * k + u * (1.3 - .45 * q);
+      let tone = smooth(.3, 1, s * edge) * (.8 + .2 * q);
+      if (s * edge > .7 && Math.abs(u) < .97 && i > 20) tone = 1.25;   // light rim
+      add(F(c, r * Math.sin(a), h, r * Math.cos(a)), mix(dark, light, tone));
+    }
+  }
+}
+
+function lily(c, axis) {
+  const F = frame(axis), size = .54;
+  for (let k = 0; k < 6; k++) {
+    const a = TAU * k / 6 + .2 * (k % 2), sa = Math.sin(a), ca = Math.cos(a);
+    for (let i = 0; i < 46; i++) for (let j = 0; j < 30; j++) {
+      const s = i / 45, u = j / 14.5 - 1;
+      const w = .23 * Math.sin(Math.PI * s ** .8) ** .9 * size;
+      const r = size * s * (.95 - .1 * s), h = size * (.9 * s - .85 * s ** 3) + .25 * w * u * u;
+      const stripe = Math.exp(-((u / .55) ** 2)) * (1 - smooth(.75, 1, s));
+      let col = mix([198, 170, 238], [85, 0, 145], stripe);
+      if (s < .6 && rnd() < .04) col = [55, 8, 95];
+      const d = .6 + .4 * smooth(0, .35, s);
+      add(F(c, r * sa + u * w * ca, h, r * ca - u * w * sa), col.map(v => v * d));
+    }
+  }
+  for (let k = 0; k < 6; k++) {             // stamens
+    const a = TAU * k / 6 + .5;
+    for (let i = 0; i <= 60; i++) {
+      const t = i / 60, r = .3 * t * t * size;
+      add(F(c, r * Math.sin(a), .62 * t * size, r * Math.cos(a)), [200, 215, 140]);
+    }
+    for (let i = 0; i < 70; i++)
+      add(F(c, (.3 * Math.sin(a) + (rnd() - .5) * .08) * size, (.62 + (rnd() - .5) * .03) * size,
+              (.3 * Math.cos(a) + (rnd() - .5) * .03) * size), [200, 90, 20]);
+  }
+}
+
+function paper() {
+  for (let i = 0; i < 260; i++) for (let j = 0; j < 560; j++) {
+    const s = i / 259, a = TAU * j / 560;
+    const r = .16 + 1.03 * s + .05 * s * Math.sin(a * 9) + .03 * s * Math.sin(a * 4 + 1);
+    const y = -1.55 + 1.7 * s + .12 * s ** 4 * Math.abs(Math.sin(a * 3));
+    const t = clamp(.5 + .35 * Math.sin(a * 9) * s + .2 * s, 0, 1);
+    add([r * Math.sin(a), y, r * Math.cos(a)], i > 253 ? [196, 164, 236] : mix([48, 24, 90], [138, 98, 198], t));
+  }
+  for (let i = 0; i < 70; i++) for (let j = 0; j < 260; j++) {     // skirt
+    const s = i / 69, a = TAU * j / 260, r = .16 + .32 * s + .03 * s * Math.sin(a * 11);
+    add([r * Math.sin(a), -1.55 - .4 * s, r * Math.cos(a)], mix([128, 88, 188], [72, 42, 124], .5 + .5 * Math.sin(a * 11)));
+  }
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 260; j++) {     // ribbon
+    const a = TAU * j / 260;
+    add([.2 * Math.sin(a), -1.58 + .1 * i / 15, .2 * Math.cos(a)], [240, 228, 225]);
+  }
+  for (const side of [-1, 1]) for (let j = 0; j < 260; j++) for (let k = 0; k < 8; k++) {
+    const t = TAU * j / 260, w = (k / 7 - .5) * .05, v = j / 259;
+    add([side * .17 * (1 - Math.cos(t)), -1.53 + .09 * Math.sin(t) + w, .24], [245, 236, 232]);
+    add([side * .28 * v + w, -1.53 - .42 * v, .24 + .2 * v], [228, 216, 214]);
+  }
+}
+
+paper();
+for (let i = 0; i < 28; i++) {              // flowers on a dome
+  const y = 1 - .85 * (i + .5) / 28, r = Math.sqrt(1 - y * y);
+  const d = [r * Math.sin(i * GOLDEN), y, r * Math.cos(i * GOLDEN)];
+  const c = [d[0], -.08 + d[1] * .95, d[2]];
+  if (i % 3 === 1) lily(c, d);
+  else if (i % 4 === 0) rose(c, d, [50, 28, 95], [170, 138, 232]);
+  else rose(c, d, [28, 0, 62], [112, 42, 185]);
+}
+for (let n = 0; n < 240; n++) {             // leaves
+  let d = [rnd() * 2 - 1, rnd(), rnd() * 2 - 1];
+  const l = Math.hypot(...d); d = d.map(v => v / l);
+  const F = frame(d.map(v => v + (rnd() - .5) * 1.2)), c = [d[0] * .74, -.08 + d[1] * .72, d[2] * .74];
+  for (let i = 0; i < 18; i++) for (let j = 0; j < 11; j++) {
+    const s = i / 17, u = j / 5 - 1;
+    add(F(c, u * .12 * Math.sin(Math.PI * s), .34 * s, .06 * s * s), mix([14, 38, 20], [68, 104, 52], s));
+  }
+}
+
+const N = P.length / 3;
+const pos = Float32Array.from(P), col = Float32Array.from(C);
+const start = new Float32Array(N * 3), delay = new Float32Array(N);
+for (let i = 0; i < N; i++) {
+  start[i*3] = -3.6 + (rnd() - .5) * 3; start[i*3+1] = -1.6 + (rnd() - .5) * 1.4; start[i*3+2] = (rnd() - .5) * 3;
+  delay[i] = clamp((pos[i*3+1] + 2) / 3.4, 0, 1) * 1.9 + rnd() * .35;
+}
+
+const wings = [];
+for (let i = 0; i < 90; i++) for (let j = 0; j < 22; j++) {
+  const a = TAU * i / 90, s = Math.sqrt(j / 21);
+  const r = (.6 + .4 * Math.abs(Math.sin(a))) * (1 + .25 * Math.cos(a * 2));
+  wings.push([Math.abs(Math.cos(a)) * r * s * .24, Math.sin(a) * r * s * .2,
+              j === 21 ? [10, 10, 35] : mix([70, 195, 255], [5, 40, 155], s * s)]);
+}
+
+const small = document.createElement('canvas'); small.width = W; small.height = H;
+const sg = small.getContext('2d'), img = sg.createImageData(W, H), px = new Uint32Array(img.data.buffer);
+const zbuf = new Float32Array(W * H);
+const out = document.getElementById('c').getContext('2d');
+out.scale(2, 2);
+const GAP = .75;                            // space between pixels
+const source = document.getElementById('app').textContent.split('function rose')[1];
+const code = 'function rose' + source;
+
+let cam = {};
+const view = {yaw: 0, tilt: .38, zoom: 1, last: 0}, fingers = new Map();
+function plot(x, y, z, r, g, b) {
+  const X = x * cam.cy + z * cam.sy, Z0 = z * cam.cy - x * cam.sy, Y0 = y + cam.lift;
+  const Y = Y0 * cam.ct - Z0 * cam.st, Z = Y0 * cam.st + Z0 * cam.ct;
+  const f = cam.f * 6 / (6 - Z);
+  const u = (W / 2 + X * f) | 0, v = (H / 2 - Y * f) | 0;
+  if (u < 0 || v < 0 || u >= W - 1 || v >= H - 1) return;
+  const light = clamp(.88 + .22 * Z, .52, 1.12);
+  const color = 0xff000000 | (Math.min(255, b * light) << 16) | (Math.min(255, g * light) << 8) | Math.min(255, r * light);
+  for (const k of [v * W + u, v * W + u + 1, v * W + W + u, v * W + W + u + 1])
+    if (Z > zbuf[k]) { zbuf[k] = Z; px[k] = color; }
+}
+
+function draw(t) {
+  px.fill(0xff000000); zbuf.fill(-1e9);
+  const dt = clamp(t - view.last, 0, .1); view.last = t;
+  if (!fingers.size) view.yaw += dt * .22;  // spins unless you are touching it
+  const zoom = view.zoom * (1 + .85 * (smooth(6, 8.5, t) - smooth(11, 13.5, t)));
+  const yaw = view.yaw, tilt = view.tilt;
+  cam = {cy: Math.cos(yaw), sy: Math.sin(yaw), ct: Math.cos(tilt), st: Math.sin(tilt),
+         f: 62.7 * zoom, lift: .3 - .65 * (zoom - 1)};
+  for (let i = 0, j = 0; i < N; i++, j += 3) {
+    let x = pos[j], y = pos[j+1], z = pos[j+2];
+    const d = t - delay[i];
+    if (d < 1.4) {
+      const k = smooth(0, 1.4, d), w = Math.sin(k * Math.PI) * .35;
+      x = start[j] + (x - start[j]) * k + w * Math.sin(pos[j+2] * 5 + t * 3);
+      y = start[j+1] + (y - start[j+1]) * k + w * Math.sin(pos[j] * 5 + t * 3);
+      z = start[j+2] + (z - start[j+2]) * k + w * Math.sin(pos[j+1] * 5 + t * 3);
+    }
+    plot(x, y, z, col[j], col[j+1], col[j+2]);
+  }
+  const a = t * 1.15 + 2.4, flap = .2 + .9 * Math.abs(Math.sin(t * 11));
+  const bx = 1.3 * Math.cos(a), by = .75 + .35 * Math.sin(a * 1.7), bz = 1.1 * Math.sin(a);
+  for (const side of [-1, 1]) for (const [x, z, c] of wings)
+    plot(bx + side * x * Math.cos(flap), by + x * Math.sin(flap), bz + z, c[0], c[1], c[2]);
+  sg.putImageData(img, 0, 0);
+
+  out.fillStyle = '#000'; out.fillRect(0, 0, 576, 1024);
+  out.imageSmoothingEnabled = false;
+  out.drawImage(small, 0, 0, 576, 660);
+  out.fillStyle = '#000';                   // separate the pixels
+  for (let y = 0; y < 660; y += 3) out.fillRect(0, y, 576, GAP);
+  for (let x = 0; x < 576; x += 3) out.fillRect(x, 0, GAP, 660);
+  const lines = code.slice(0, (t * 170) | 0).split('\n');
+  const first = Math.max(0, lines.length - 19);
+  out.font = '12px Menlo, monospace';
+  lines.slice(first).forEach((line, row) => {
+    const y = 700 + row * 16;
+    out.fillStyle = '#555'; out.fillText(String(first + row + 1).padStart(3), 12, y);
+    out.fillStyle = '#cdcdcd'; out.fillText(line.slice(0, 72), 48, y);
+  });
+}
+
+let t0 = null, started = false;
+function loop(now) {
+  if (t0 === null) t0 = now;
+  draw((now - t0) / 1000);
+  requestAnimationFrame(loop);
+}
+const button = document.getElementById('go');
+button.onclick = e => {
+  e.stopPropagation();
+  button.hidden = true;
+  started = true;
+  requestAnimationFrame(loop);
+};
+
+// one finger: rotate, two fingers: zoom, double tap: replay
+const canvas = document.getElementById('c');
+let lastTap = 0, moved = 0;
+canvas.onpointerdown = e => {
+  if (!started) return;
+  canvas.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  moved = 0;
+};
+canvas.onpointermove = e => {
+  const old = fingers.get(e.pointerId);
+  if (!old) return;
+  const dx = e.clientX - old[0], dy = e.clientY - old[1];
+  moved += Math.abs(dx) + Math.abs(dy);
+  if (fingers.size === 1) {
+    view.yaw += dx * .01;
+    view.tilt = clamp(view.tilt + dy * .008, -.6, 1.4);
+  } else {
+    const other = [...fingers].find(f => f[0] !== e.pointerId)[1];
+    const before = Math.hypot(old[0] - other[0], old[1] - other[1]);
+    const after = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
+    if (before > 0) view.zoom = clamp(view.zoom * after / before, .7, 2.6);
+  }
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+};
+canvas.onpointerup = canvas.onpointercancel = e => {
+  if (!fingers.delete(e.pointerId) || moved > 8 || fingers.size) return;
+  if (e.timeStamp - lastTap < 350) { t0 = null; Object.assign(view, {yaw: 0, tilt: .38, zoom: 1, last: 0}); }
+  lastTap = e.timeStamp;
+};
+</script>
+</body>
+</html>
